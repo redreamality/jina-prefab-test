@@ -1,7 +1,7 @@
 [project]
 name = "hello-world-prefab"
-version = "0.1.2"
-description = "一个简单的 Hello World 示例预制件，展示如何创建可被 AI 调用的函数"
+version = "0.2.0"
+description = "集成 Jina AI WebSearch 与 Reader API，提供网络搜索和网页内容读取能力"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -20,7 +20,9 @@ classifiers = [
 
 # 运行时依赖（会被打包到最终产物中）
 # 这个示例预制件不需要额外的依赖
-dependencies = []
+dependencies = [
+    "requests>=2.32.5",
+]
 
 [project.optional-dependencies]
 # 开发和测试依赖（不会被打包）
@@ -75,7 +77,10 @@ exclude = [".git", "__pycache__", ".venv", "build", "dist"]
 
 [dependency-groups]
 dev = [
-    "isort>=7.0.0",
-    "pre-commit>=4.3.0",
-    "tomli>=2.3.0",
+    "flake8>=6.1.0",
+    "isort>=5.12.0",
+    "pre-commit>=3.5.0",
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "tomli>=2.0.1; python_version < '3.11'",
 ]
