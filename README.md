@@ -1,4 +1,4 @@
-# 🚀 AI 预制件模板 (Prefab Template)
+# 🚀 Jina AI 集成预制件 (Jina AI Integration Prefab)
 
 [![Build and Release](https://github.com/your-org/prefab-template/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/your-org/prefab-template/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -6,20 +6,42 @@
 [![uv](https://img.shields.io/badge/managed%20by-uv-F67909.svg)](https://github.com/astral-sh/uv)
 [![Code style: flake8](https://img.shields.io/badge/code%20style-flake8-black)](https://flake8.pycqa.org/)
 
-> **这是一个标准化的预制件模板仓库，用于为 AI 编码平台创建可复用的高质量代码模块。**
+> **集成 Jina API 的预制件，提供强大的网络搜索和网页内容获取功能。**
 
 ## 📋 目录
 
-- [什么是预制件？](#什么是预制件)
+- [功能特性](#功能特性)
 - [快速开始](#快速开始)
 - [项目结构](#项目结构)
 - [开发指南](#开发指南)
 - [测试与验证](#测试与验证)
 - [发布流程](#发布流程)
-- [示例预制件](#示例预制件)
+- [API 使用示例](#api-使用示例)
 - [常见问题](#常见问题)
 
 **📚 更多文档**: [AI助手开发指南](AGENTS.md) | [贡献指南](CONTRIBUTING.md)
+
+## 功能特性
+
+这个预制件集成了 Jina AI 的强大 API，提供以下核心功能：
+
+### 🔍 网络搜索 (`websearch`)
+- 使用 Jina AI 的搜索 API 执行实时网络搜索
+- 返回相关的搜索结果，包括标题、URL、描述等
+- 支持多语言搜索
+- 提供详细的 token 使用统计
+
+### 📄 网页内容获取 (`webfetch`)
+- 获取指定 URL 的网页内容
+- 自动提取正文信息，去除广告和导航元素
+- 支持多种网页格式
+- 返回结构化的网页元数据
+
+### 🛡️ 安全特性
+- API Key 安全管理
+- 完善的错误处理机制
+- 输入参数验证
+- 网络请求超时保护
 
 ## 什么是预制件？
 
@@ -501,78 +523,77 @@ def fetch_weather(city: str) -> dict:
 
 ```toml
 [project]
-# 运行时依赖（会被打包到最终产物中）
 dependencies = [
-    "requests>=2.31.0",
-    "pandas>=2.0.0",
+    # 运行时依赖（会被打包）
+    "requests>=2.28.0",
+    "pandas>=1.5.0",
 ]
 
 [project.optional-dependencies]
-# 开发/测试依赖（不会被打包）
 dev = [
+    # 开发依赖（不会被打包）
     "pytest>=7.4.0",
-    "flake8>=6.1.0",
     "pytest-cov>=4.1.0",
 ]
 ```
 
-**使用 uv 管理依赖：**
+使用 uv 管理依赖：
 
 ```bash
 # 添加运行时依赖
-uv add requests pandas
+uv add requests
 
 # 添加开发依赖
-uv add --dev pytest flake8
-
-# 同步依赖
-uv sync --dev
+uv add --dev pytest-mock
 ```
 
 ## 测试与验证
 
 ### 单元测试
 
-**使用真实数据文件进行测试** - 这是我们的核心测试理念。
-
-本模板展示了如何使用真实媒体文件（`tests/test.mp4`）进行功能测试：
+在 `tests/test_main.py` 中编写测试：
 
 ```python
-# tests/test_video.py
-import os
 import pytest
-from src.main import video_to_audio
+from unittest.mock import Mock, patch
+from src.main import my_function
 
-class TestVideoToAudio:
-    @pytest.fixture
-    def test_video_path(self):
-        """提供真实的测试视频文件"""
-        return os.path.join(os.path.dirname(__file__), "test.mp4")
-
-    def test_video_to_audio_default(self, test_video_path):
-        """使用真实视频测试转换功能"""
-        result = video_to_audio(test_video_path)
-
+class TestMyFunction:
+    def test_success(self):
+        """测试成功情况"""
+        result = my_function(param="test")
         assert result["success"] is True
-        assert os.path.exists(result["data"]["output_file"])
+        assert "data" in result
+
+    def test_error_handling(self):
+        """测试错误处理"""
+        result = my_function(param="")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_PARAM"
+
+    def test_with_mock(self, monkeypatch):
+        """使用 mock 测试外部依赖"""
+        # 设置环境变量
+        monkeypatch.setenv("API_KEY", "test-key")
+        
+        # Mock API 调用
+        with patch('src.main.requests.get') as mock_get:
+            mock_get.return_value.json.return_value = {"status": "ok"}
+            result = my_function(param="test")
+            assert result["success"] is True
 ```
 
-**测试数据最佳实践：**
-- ✅ 将小型真实数据提交到 `tests/` 目录（< 5MB）
-- ✅ 测试可重现、可审核
-- ❌ 避免仅用 mock 数据
-
-**运行测试：**
+运行测试：
 
 ```bash
-# 运行所有测试（使用 uv）
-uv run --with pytest pytest tests/ -v
+# 运行所有测试
+uv run pytest tests/ -v
 
 # 运行特定测试
-uv run --with pytest pytest tests/test_video.py -v
+uv run pytest tests/test_main.py::TestMyFunction::test_success -v
 
-# 查看测试覆盖率
-uv run --with pytest --with pytest-cov pytest tests/ --cov=src --cov-report=html
+# 生成覆盖率报告
+uv run pytest tests/ --cov=src --cov-report=html
 ```
 
 ### Manifest 验证
@@ -621,29 +642,132 @@ graph LR
 - **位置**: GitHub Release 附件
 - **优势**: 标准 Python 包格式，兼容性更好，安装更便捷
 
-## 示例预制件
+## API 使用示例
 
-本模板自带一个完整的科学计算示例预制件，包含一个功能丰富的函数：
-
-### `analyze_dataset(data, operation)` - 数据集分析
-
-支持多种操作类型：
+### 网络搜索示例
 
 ```python
-# 完整统计
-result = analyze_dataset([1, 2, 3, 4, 5], "statistics")
-# {"success": True, "data": {"operation": "statistics", "statistics": {...}}}
+from src.main import websearch
 
-# 求和
-result = analyze_dataset([10, 20, 30], "sum")
-# {"success": True, "data": {"operation": "sum", "value": 60, "count": 3}}
+# 搜索 "Jina AI"
+result = websearch(query="Jina AI")
 
-# 平均值
-result = analyze_dataset([2, 4, 6], "average")
-# {"success": True, "data": {"operation": "average", "value": 4.0, "count": 3}}
+if result["success"]:
+    print(f"查询: {result['query']}")
+    print(f"找到 {len(result['results'])} 个结果:")
+    for i, item in enumerate(result['results'][:3], 1):
+        print(f"{i}. {item['title']}")
+        print(f"   {item['url']}")
+        print(f"   {item['description']}")
+        print()
+else:
+    print(f"搜索失败: {result['error']}")
 ```
 
-你可以直接修改这个示例，或者完全替换为自己的业务逻辑。
+**响应示例:**
+```json
+{
+  "success": true,
+  "query": "Jina AI",
+  "results": [
+    {
+      "title": "Jina AI - Your Search Foundation, Supercharged.",
+      "url": "https://jina.ai/",
+      "description": "Best-in-class embeddings, rerankers, web reader, deepsearch, small language models.",
+      "content": "",
+      "usage": {"tokens": 1429}
+    }
+  ],
+  "total_tokens": 10000
+}
+```
+
+### 网页内容获取示例
+
+```python
+from src.main import webfetch
+
+# 获取网页内容
+result = webfetch(url="https://www.example.com")
+
+if result["success"]:
+    print(f"标题: {result['title']}")
+    print(f"URL: {result['url']}")
+    print(f"发布时间: {result['published_time']}")
+    print(f"内容预览: {result['content'][:200]}...")
+    print(f"元数据: {result['metadata']}")
+else:
+    print(f"获取失败: {result['error']}")
+```
+
+**响应示例:**
+```json
+{
+  "success": true,
+  "url": "https://www.example.com/",
+  "title": "Example Domain",
+  "description": "",
+  "content": "This domain is for use in documentation examples without needing permission.",
+  "published_time": "Thu, 09 Oct 2025 16:42:02 GMT",
+  "metadata": {"lang": "en", "viewport": "width=device-width, initial-scale=1"},
+  "tokens": 29
+}
+```
+
+### 错误处理示例
+
+```python
+from src.main import websearch, webfetch
+
+# 搜索 - 缺少 API Key
+result = websearch(query="test")
+if not result["success"]:
+    if result["error_code"] == "MISSING_API_KEY":
+        print("请配置 JINA_API_KEY 环境变量")
+
+# 网页获取 - 无效 URL
+result = webfetch(url="invalid-url")
+if not result["success"]:
+    if result["error_code"] == "INVALID_URL_FORMAT":
+        print("URL 必须以 http:// 或 https:// 开头")
+```
+
+## 常见问题
+
+### Q: 如何获取 Jina AI API Key？
+
+**A**: 请访问 [Jina AI 官网](https://jina.ai/) 注册账户并获取 API Key。Jina AI 提供免费额度，适合开发和小规模使用。
+
+### Q: 这个预制件支持哪些类型的 URL？
+
+**A**: 支持所有标准的 HTTP/HTTPS URL，包括：
+- 静态网页 (HTML)
+- 博客文章
+- 新闻网站
+- 文档页面
+- 大部分动态生成的内容
+
+### Q: 搜索和网页获取的 token 使用量如何计算？
+
+**A**: 
+- `websearch`: 返回结果中包含每个搜索结果的 token 使用量和总使用量
+- `webfetch`: 返回结果中包含网页内容的 token 使用量
+- Jina AI 的计费基于 token 使用量，请关注使用情况
+
+### Q: 网络请求超时时间是多少？
+
+**A**: 当前设置的超时时间为 30 秒。如果需要更长时间处理，可以修改代码中的 `timeout` 参数。
+
+### Q: 如何处理网络错误或 API 限制？
+
+**A**: 预制件内置了完善的错误处理机制：
+- 网络连接错误会返回 `NETWORK_ERROR`
+- API 错误会返回 `API_ERROR` 并包含错误详情
+- 参数错误会返回相应的错误代码
+
+### Q: 可以批量处理多个 URL 吗？
+
+**A**: 当前版本一次只能处理一个 URL。如需批量处理，可以调用多次 `webfetch` 函数。
 
 ## AI 集成说明
 
@@ -655,123 +779,22 @@ result = analyze_dataset([2, 4, 6], "average")
 
 **用户体验示例：**
 
-> 用户: "帮我分析这组数据的统计信息：[10, 20, 30, 40, 50]"
-> AI: *调用 `analyze_dataset([10, 20, 30, 40, 50], "statistics")`*
-> AI: "已完成分析：共 5 个数据点，平均值 30.0，最大值 50，最小值 10"
+> 用户: "帮我搜索关于人工智能的最新信息"
+> AI: *调用 `websearch(query="人工智能最新信息")`*
+> AI: "为您找到了 5 个相关结果，包括最新的 AI 技术发展、行业报告等..."
 
-## 常见问题
-
-### Q: 我可以使用第三方库吗？
-
-**A**: 当然可以！使用 `uv add package-name` 添加运行时依赖，CI/CD 会自动打包。
-
-```bash
-# 添加运行时依赖（会被打包）
-uv add requests pandas
-
-# 添加开发依赖（不会被打包）
-uv add --dev pytest-mock
-```
-
-### Q: 如何处理敏感信息（如 API Key）？
-
-**A**: 推荐使用 `secrets` 功能：
-
-1. **在 manifest.json 中声明密钥**（推荐）- 平台会引导用户配置，并自动注入到环境变量
-2. 通过函数参数传递 - 适用于非敏感的配置项
-3. **绝对不要**将密钥硬编码到代码中
-
-**示例：** 参见本模板的 `fetch_weather` 函数及其 manifest 配置。
-
-更多信息请参阅上方的 [密钥管理](#密钥管理secrets---v30-新特性) 章节。
-
-### Q: 可以添加多个 `.py` 文件吗？
-
-**A**: 可以！你可以在 `src/` 目录中创建多个模块，但 `main.py` 必须是唯一的入口点。
-
-**示例结构：**
-```
-src/
-├── main.py                    # 主入口文件
-├── utils/                     # 工具模块包
-│   ├── __init__.py
-│   └── math_utils.py         # 数学工具
-└── other_module.py           # 其他模块（可选）
-```
-
-**使用方式：**
-```python
-# src/main.py
-try:
-    # 优先使用相对导入（打包时）
-    from .utils import helper_function
-except ImportError:
-    # 回退到绝对导入（开发/测试时）
-    from utils import helper_function
-
-def my_function():
-    return helper_function()
-```
-
-本模板已包含完整的多文件示例，参见 `src/utils/` 目录。
-
-### Q: 为什么要将测试数据提交到仓库？
-
-**A**:
-1. **可重现性** - 任何人都能运行测试并得到相同结果
-2. **可审核性** - 社区可以验证预制件确实能处理真实数据
-3. **CI/CD 自动化** - GitHub Actions 可以自动运行完整测试
-
-**最佳实践：**
-- 使用小型但真实的测试数据（如 5 秒的视频片段）
-- 在 README 中说明测试数据的来源和用途
-- 如果数据涉及版权，使用自己创建的测试数据
-
-### Q: 如何调试 CI/CD 失败？
-
-**A**:
-1. 查看 GitHub Actions 的日志输出
-2. 本地运行相同的命令进行复现：
-   - `uv run --with pytest pytest tests/ -v` - 测试失败？
-   - `uv run --with flake8 flake8 src/` - 代码风格问题？
-   - `uv run python scripts/validate_manifest.py` - Manifest 不一致？
-3. 检查是否使用了正确的 uv 环境
-
-### Q: 版本号规范是什么？
-
-**A**: 遵循语义化版本 (Semantic Versioning):
-- **主版本号 (MAJOR)**: 不兼容的 API 更改
-- **次版本号 (MINOR)**: 向后兼容的功能新增
-- **修订号 (PATCH)**: 向后兼容的问题修复
-
-示例: `v1.2.3` → `1.2.3`
-
-### Q: 可以发布私有预制件吗？
-
-**A**: 可以！将仓库设为私有即可。Release 也会是私有的。
-
-## 贡献指南
-
-欢迎为此模板贡献改进！请：
-
-1. Fork 此仓库
-2. 创建特性分支 (`git checkout -b feature/amazing-feature`)
-3. 提交更改 (`git commit -m 'Add some amazing feature'`)
-4. 推送到分支 (`git push origin feature/amazing-feature`)
-5. 开启 Pull Request
-
-## 许可证
-
-本项目采用 MIT 许可证。详见 [LICENSE](LICENSE) 文件。
-
-## 支持与反馈
-
-- 📖 [文档](https://github.com/your-org/prefab-template/wiki)
-- 🐛 [问题反馈](https://github.com/your-org/prefab-template/issues)
-- 💬 [讨论区](https://github.com/your-org/prefab-template/discussions)
+> 用户: "分析一下这个网页的内容：https://example.com/article"
+> AI: *调用 `webfetch(url="https://example.com/article")`*
+> AI: "已获取网页内容，这是一篇关于机器学习的文章，主要介绍了深度学习的基础概念..."
 
 ---
 
-**祝你开发愉快！🎉**
+## 📄 许可证
 
-_如果这个模板对你有帮助，请给我们一个 ⭐ Star！_
+本项目采用 [MIT 许可证](LICENSE)。
+
+---
+
+**🎉 感谢使用 Jina AI 集成预制件！**
+
+如有问题或建议，请提交 [Issue](https://github.com/your-org/prefab-template/issues) 或 [Pull Request](https://github.com/your-org/prefab-template/pulls)。
