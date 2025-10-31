@@ -19,7 +19,7 @@
 - **测试**: pytest
 - **代码检查**: flake8, isort
 - **Git Hooks**: pre-commit (自动代码质量检查)
-- **构建**: Hatch
+- **构建**: setuptools
 - **CI/CD**: GitHub Actions
 - **配置**: pyproject.toml (PEP 621) + prefab-manifest.json
 
@@ -71,7 +71,7 @@ prefab-template/
 
 **实例**：
 ```python
-# 如果 prefab-manifest.json 中定义：
+# 如果 manifest.json 中定义：
 {
   "files": {
     "input": { "type": "InputFile", ... }  // key 是 "input"
@@ -91,7 +91,7 @@ input_files = list(DATA_INPUTS.glob("*"))
 # ❌ 错误：缺少 key
 DATA_INPUTS = Path("data/inputs")  # 这会导致找不到文件！
 
-# ✅ 正确：包含 prefab-manifest.json 中的 key
+# ✅ 正确：包含 manifest 中的 key
 DATA_INPUTS = Path("data/inputs/input")  # 如果 files.input
 DATA_INPUTS = Path("data/inputs/video")  # 如果 files.video
 ```
@@ -176,7 +176,7 @@ def stream_function(param: str) -> Iterator[Dict[str, Any]]:
 
 如果函数需要使用 API Key、数据库连接等敏感信息：
 
-**在 prefab-manifest.json 中声明：**
+**在 manifest.json 中声明：**
 ```json
 {
   "functions": [{
@@ -242,9 +242,9 @@ uv run python scripts/quick_start.py
 安装后，每次提交时会自动检查：
 - ✅ Flake8 代码风格（避免 F401 等错误）
 - ✅ isort 导入排序
-- ✅ prefab-manifest.json 验证（与 main.py 一致性）
+- ✅ Manifest 验证（与 main.py 一致性）
 - ✅ 单元测试（确保所有测试通过）
-- ✅ 版本同步（prefab-manifest.json 与 pyproject.toml 版本一致）
+- ✅ 版本同步（manifest 与 pyproject.toml 版本一致）
 
 ```bash
 # 安装 hooks
@@ -276,7 +276,7 @@ uv run pytest tests/ -v
 # 代码风格检查
 uv run flake8 src/ --max-line-length=120
 
-# 验证 prefab-manifest.json
+# 验证 manifest
 uv run python scripts/validate_manifest.py
 ```
 
@@ -327,7 +327,7 @@ A: `src/main.py` 和 `prefab-manifest.json` 的位置和作用不可更改，但
 A: **推荐使用 secrets 功能**。在 `prefab-manifest.json` 中声明 `secrets` 字段，平台会自动引导用户配置并注入到环境变量。参见本文档的 "Secrets 管理规范" 章节和 `fetch_weather` 示例。
 
 **Q: CI/CD 失败怎么办？**
-A: 查看 GitHub Actions 日志，通常是测试失败或 prefab-manifest.json 不一致。本地运行验证脚本排查。
+A: 查看 GitHub Actions 日志，通常是测试失败或 manifest 不一致。本地运行验证脚本排查。
 
 ## 验证清单
 
@@ -336,13 +336,13 @@ A: 查看 GitHub Actions 日志，通常是测试失败或 prefab-manifest.json 
 - [ ] 代码风格正确 (`uv run flake8 src/`)
 - [ ] Manifest 验证通过 (`uv run python scripts/validate_manifest.py`)
 - [ ] 文档已更新（README.md）
-- [ ] 版本号一致（prefab-manifest.json 和 git tag）
+- [ ] 版本号一致（manifest.json 和 git tag）
 
 ## 自动化特性
 
 ### 自动触发的流程
 - **推送 tag**: 自动构建、测试、打包、发布
-- **版本验证**: 确保 tag 版本与 prefab-manifest.json 版本一致
+- **版本验证**: 确保 tag 版本与 manifest 版本一致
 - **依赖打包**: 自动下载并打包运行时依赖
 
 ### 构建产物（v2 格式）
