@@ -4,10 +4,7 @@
 测试所有暴露给 AI 的函数，确保它们按预期工作。
 """
 
-import os
 from unittest.mock import Mock, patch
-
-import pytest
 
 from src.main import webfetch, websearch
 
@@ -29,7 +26,10 @@ class TestWebSearch:
                 {
                     "title": "Jina AI - Your Search Foundation, Supercharged.",
                     "url": "https://jina.ai/",
-                    "description": "Best-in-class embeddings, rerankers, web reader, deepsearch, small language models.",
+                    "description": (
+                        "Best-in-class embeddings, rerankers, web reader, "
+                        "deepsearch, small language models."
+                    ),
                     "content": "",
                     "usage": {"tokens": 1429}
                 }
