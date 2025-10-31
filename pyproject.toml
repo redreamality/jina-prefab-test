@@ -20,7 +20,9 @@ classifiers = [
 
 # 运行时依赖（会被打包到最终产物中）
 # 这个示例预制件不需要额外的依赖
-dependencies = []
+dependencies = [
+    "requests>=2.32.5",
+]
 
 [project.optional-dependencies]
 # 开发和测试依赖（不会被打包）
