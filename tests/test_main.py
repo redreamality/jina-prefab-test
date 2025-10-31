@@ -1,185 +1,296 @@
 """
 预制件核心函数测试
 
-测试所有暴露给 AI 的函数，确保它们按预期工作。
+测试 Jina AI Web Search & Fetch 预制件的所有函数。
 """
 
-import os
-import shutil
-import tempfile
-from pathlib import Path
+from unittest.mock import Mock, patch
 
-import pytest
-
-from src.main import add_numbers, echo, fetch_weather, greet, process_text_file
+from src.main import web_fetch, web_search
 
 
-class TestBasicFunctions:
-    """测试基础函数"""
+class TestWebSearch:
+    """测试网络搜索功能"""
 
-    def test_greet_default(self):
-        """测试默认问候"""
-        result = greet()
-        assert result["success"] is True
-        assert result["message"] == "Hello, World!"
-        assert result["name"] == "World"
-
-    def test_greet_with_name(self):
-        """测试指定名字的问候"""
-        result = greet(name="Alice")
-        assert result["success"] is True
-        assert result["message"] == "Hello, Alice!"
-        assert result["name"] == "Alice"
-
-    def test_greet_invalid(self):
-        """测试无效输入"""
-        result = greet(name="")
-        assert result["success"] is False
-        assert "error_code" in result
-
-    def test_echo(self):
-        """测试回显功能"""
-        result = echo(text="Hello")
-        assert result["success"] is True
-        assert result["echo"] == "Hello"
-        assert result["length"] == 5
-
-    def test_echo_empty(self):
-        """测试空文本"""
-        result = echo(text="")
-        assert result["success"] is False
-        assert result["error_code"] == "EMPTY_TEXT"
-
-    def test_add_numbers(self):
-        """测试数字相加"""
-        result = add_numbers(a=10, b=20)
-        assert result["success"] is True
-        assert result["sum"] == 30
-
-    def test_add_numbers_negative(self):
-        """测试负数"""
-        result = add_numbers(a=-5, b=3)
-        assert result["success"] is True
-        assert result["sum"] == -2
-
-
-class TestFileHandling:
-    """测试文件处理功能"""
-
-    @pytest.fixture
-    def workspace(self):
-        """创建临时工作空间"""
-        temp_dir = tempfile.mkdtemp()
-        workspace_path = Path(temp_dir)
-
-        # 创建目录结构（文件按 manifest key 组织）
-        inputs_dir = workspace_path / "data" / "inputs" / "input"
-        inputs_dir.mkdir(parents=True)
-
-        # 创建测试输入文件
-        test_file = inputs_dir / "test.txt"
-        test_file.write_text("Hello World", encoding="utf-8")
-
-        # 切换到工作空间
-        original_cwd = os.getcwd()
-        os.chdir(workspace_path)
-
-        yield workspace_path
-
-        # 清理
-        os.chdir(original_cwd)
-        shutil.rmtree(temp_dir)
-
-    def test_process_text_file_uppercase(self, workspace):
-        """测试文本转大写"""
-        # 不传入文件参数
-        result = process_text_file(operation="uppercase")
-
-        assert result["success"] is True
-        assert result["operation"] == "uppercase"
-        assert result["original_length"] == 11
-        assert result["processed_length"] == 11
-
-        # 返回值不包含文件路径
-        assert "input_file" not in result
-        assert "output_file" not in result
-
-        # 验证输出文件存在
-        output_files = list((workspace / "data/outputs").glob("*"))
-        assert len(output_files) == 1
-        assert output_files[0].read_text(encoding="utf-8") == "HELLO WORLD"
-
-    def test_process_text_file_lowercase(self, workspace):
-        """测试文本转小写"""
-        result = process_text_file(operation="lowercase")
-
-        assert result["success"] is True
-        assert result["operation"] == "lowercase"
-
-        output_files = list((workspace / "data/outputs").glob("*"))
-        assert len(output_files) == 1
-        assert output_files[0].read_text(encoding="utf-8") == "hello world"
-
-    def test_process_text_file_reverse(self, workspace):
-        """测试文本反转"""
-        result = process_text_file(operation="reverse")
-
-        assert result["success"] is True
-        assert result["operation"] == "reverse"
-
-        output_files = list((workspace / "data/outputs").glob("*"))
-        assert len(output_files) == 1
-        assert output_files[0].read_text(encoding="utf-8") == "dlroW olleH"
-
-    def test_process_text_file_no_input(self, workspace):
-        """测试没有输入文件"""
-        # 删除所有输入文件
-        for f in (workspace / "data" / "inputs" / "input").glob("*"):
-            f.unlink()
-
-        result = process_text_file(operation="uppercase")
-
-        assert result["success"] is False
-        assert result["error_code"] == "NO_INPUT_FILE"
-
-    def test_process_text_file_invalid_operation(self, workspace):
-        """测试无效操作"""
-        result = process_text_file(operation="invalid")
-
-        assert result["success"] is False
-        assert result["error_code"] == "INVALID_OPERATION"
-
-
-class TestSecretsHandling:
-    """测试密钥处理"""
-
-    def test_fetch_weather_success(self, monkeypatch):
-        """测试正常调用（有 API Key）"""
-        # 设置环境变量
-        monkeypatch.setenv("WEATHER_API_KEY", "test-api-key")
-
-        result = fetch_weather(city="北京")
-
-        assert result["success"] is True
-        assert result["city"] == "北京"
-        assert "temperature" in result
-        assert "condition" in result
-
-    def test_fetch_weather_missing_key(self, monkeypatch):
+    def test_web_search_missing_api_key(self, monkeypatch):
         """测试缺少 API Key"""
-        # 确保环境变量不存在
-        monkeypatch.delenv("WEATHER_API_KEY", raising=False)
+        monkeypatch.delenv("JINA_API_KEY", raising=False)
 
-        result = fetch_weather(city="北京")
+        result = web_search(query="Jina AI")
 
         assert result["success"] is False
         assert result["error_code"] == "MISSING_API_KEY"
 
-    def test_fetch_weather_invalid_city(self, monkeypatch):
-        """测试无效城市"""
-        monkeypatch.setenv("WEATHER_API_KEY", "test-api-key")
+    def test_web_search_invalid_query(self, monkeypatch):
+        """测试无效查询"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
 
-        result = fetch_weather(city="")
+        result = web_search(query="")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_QUERY"
+
+        result = web_search(query="   ")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_QUERY"
+
+    def test_web_search_invalid_top_k(self, monkeypatch):
+        """测试无效 top_k 参数"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        result = web_search(query="test", top_k=0)
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_TOP_K"
+
+        result = web_search(query="test", top_k=21)
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_TOP_K"
+
+    @patch('src.main.requests.get')
+    def test_web_search_success(self, mock_get, monkeypatch):
+        """测试成功的搜索请求"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "code": 200,
+            "status": 20000,
+            "data": [
+                {
+                    "title": "Jina AI - Your Search Foundation",
+                    "url": "https://jina.ai/",
+                    "description": "Best-in-class embeddings, rerankers",
+                    "content": "Search AI for multilingual data"
+                },
+                {
+                    "title": "Jina AI Documentation",
+                    "url": "https://docs.jina.ai/",
+                    "description": "Official documentation",
+                    "content": "Learn how to use Jina AI"
+                }
+            ],
+            "meta": {
+                "usage": {
+                    "tokens": 1429
+                }
+            }
+        }
+        mock_get.return_value = mock_response
+
+        result = web_search(query="Jina AI", top_k=2)
+
+        assert result["success"] is True
+        assert result["total_results"] == 2
+        assert result["tokens_used"] == 1429
+        assert len(result["results"]) == 2
+        assert result["results"][0]["title"] == "Jina AI - Your Search Foundation"
+        assert result["results"][0]["url"] == "https://jina.ai/"
+
+    @patch('src.main.requests.get')
+    def test_web_search_invalid_api_key(self, mock_get, monkeypatch):
+        """测试无效 API Key"""
+        monkeypatch.setenv("JINA_API_KEY", "invalid-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 401
+        mock_get.return_value = mock_response
+
+        result = web_search(query="test")
 
         assert result["success"] is False
-        assert result["error_code"] == "INVALID_CITY"
+        assert result["error_code"] == "INVALID_API_KEY"
+
+    @patch('src.main.requests.get')
+    def test_web_search_api_error(self, mock_get, monkeypatch):
+        """测试 API 返回错误"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "code": 500,
+            "status": 50000,
+            "data": []
+        }
+        mock_get.return_value = mock_response
+
+        result = web_search(query="test")
+
+        assert result["success"] is False
+        assert result["error_code"] == "API_ERROR"
+
+    @patch('src.main.requests.get')
+    def test_web_search_timeout(self, mock_get, monkeypatch):
+        """测试请求超时"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        import requests
+        mock_get.side_effect = requests.exceptions.Timeout()
+
+        result = web_search(query="test")
+
+        assert result["success"] is False
+        assert result["error_code"] == "TIMEOUT"
+
+    @patch('src.main.requests.get')
+    def test_web_search_network_error(self, mock_get, monkeypatch):
+        """测试网络错误"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        import requests
+        mock_get.side_effect = requests.exceptions.ConnectionError("Network error")
+
+        result = web_search(query="test")
+
+        assert result["success"] is False
+        assert result["error_code"] == "NETWORK_ERROR"
+
+
+class TestWebFetch:
+    """测试网页获取功能"""
+
+    def test_web_fetch_missing_api_key(self, monkeypatch):
+        """测试缺少 API Key"""
+        monkeypatch.delenv("JINA_API_KEY", raising=False)
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "MISSING_API_KEY"
+
+    def test_web_fetch_invalid_url(self, monkeypatch):
+        """测试无效 URL"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        result = web_fetch(url="")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_URL"
+
+        result = web_fetch(url="   ")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_URL"
+
+    def test_web_fetch_invalid_url_scheme(self, monkeypatch):
+        """测试无效 URL 协议"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        result = web_fetch(url="ftp://example.com")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_URL_SCHEME"
+
+        result = web_fetch(url="example.com")
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_URL_SCHEME"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_success(self, mock_get, monkeypatch):
+        """测试成功的网页获取请求"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "code": 200,
+            "status": 20000,
+            "data": {
+                "title": "Example Domain",
+                "description": "Example website",
+                "url": "https://www.example.com/",
+                "content": "This domain is for use in documentation examples.",
+                "publishedTime": "Thu, 09 Oct 2025 16:42:02 GMT",
+                "metadata": {
+                    "lang": "en",
+                    "viewport": "width=device-width, initial-scale=1"
+                },
+                "warning": "",
+                "usage": {
+                    "tokens": 29
+                }
+            },
+            "meta": {
+                "usage": {
+                    "tokens": 29
+                }
+            }
+        }
+        mock_get.return_value = mock_response
+
+        result = web_fetch(url="https://www.example.com")
+
+        assert result["success"] is True
+        assert result["title"] == "Example Domain"
+        assert result["url"] == "https://www.example.com/"
+        assert result["content"] == "This domain is for use in documentation examples."
+        assert result["tokens_used"] == 29
+        assert result["metadata"]["lang"] == "en"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_invalid_api_key(self, mock_get, monkeypatch):
+        """测试无效 API Key"""
+        monkeypatch.setenv("JINA_API_KEY", "invalid-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 401
+        mock_get.return_value = mock_response
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "INVALID_API_KEY"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_api_error(self, mock_get, monkeypatch):
+        """测试 API 返回错误"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "code": 500,
+            "status": 50000,
+            "data": {}
+        }
+        mock_get.return_value = mock_response
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "API_ERROR"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_timeout(self, mock_get, monkeypatch):
+        """测试请求超时"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        import requests
+        mock_get.side_effect = requests.exceptions.Timeout()
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "TIMEOUT"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_network_error(self, mock_get, monkeypatch):
+        """测试网络错误"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        import requests
+        mock_get.side_effect = requests.exceptions.ConnectionError("Network error")
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "NETWORK_ERROR"
+
+    @patch('src.main.requests.get')
+    def test_web_fetch_unexpected_error(self, mock_get, monkeypatch):
+        """测试意外错误"""
+        monkeypatch.setenv("JINA_API_KEY", "test-api-key")
+
+        mock_get.side_effect = Exception("Unexpected error")
+
+        result = web_fetch(url="https://example.com")
+
+        assert result["success"] is False
+        assert result["error_code"] == "UNEXPECTED_ERROR"
